@@ -12,28 +12,32 @@ public class PlayerMoveController : MonoBehaviour
 {
     private Vector3 _velocity;
 
-    [Header("Speed")]
+    [Header("移動速度")]
     [SerializeField] private float _walkSpeed = 2f;
     [SerializeField] private float _sprintSpeed = 5f;
     [SerializeField] private float _crouchSpeed = 1f;
     [SerializeField] private float _moveSpeedMultiplier = 1f;
 
-    [Header("Crouch")]
+    [Header("しゃがみ")]
     [SerializeField] private float _crouchHeight = 1f;
     private float _defaultHeight;
     private Vector3 _defaultCenter;
     [SerializeField] private LayerMask _standCheckLayers;
 
-    [Header("クラス参照")]
+    [Header("走り")]
+    [SerializeField, Min(0f)] private float _sprintStopGraceTime = 0.25f;   //スタミナが少ない状態で、最後の移動から走りが解除されるまでの猶予
+
+    [Header("参照")]
     [SerializeField] private CharacterController _characterController;
     [SerializeField] private PlayerStaminaController _staminaController;
 
     private float _moveSpeed = 0f;
-
     private float _gravity = -9.81f;
+    private float _noMoveInputTimer = 0f;
 
     private bool _isSprinting = false;
     private bool _isCrouching = false;
+    private bool HasMoveInput => moveInput.sqrMagnitude > 0.0001f;
 
     public event Action<bool> OnCrouchStateChanged;
 
@@ -83,12 +87,22 @@ public class PlayerMoveController : MonoBehaviour
         // 水平移動と重力（Y軸）を合算して1回で動かす
         Vector3 finalMove = new Vector3(horizontalMove.x, _velocity.y, horizontalMove.z);
         _characterController.Move(finalMove * Time.deltaTime);
+
+        UpdateSprintStopGrace();
     }
 
     /// <summary> 移動操作 </summary>
     public void OnMove(InputValue value)
     {
         moveInput = value.Get<Vector2>();
+
+        _staminaController.SetMoveInputState(HasMoveInput);
+
+        // スタミナが少ない状態で立ち止まったら、ダッシュを強制解除する
+        if (HasMoveInput)
+        {
+            _noMoveInputTimer = 0f;
+        }
     }
 
     /// <summary> ダッシュ操作 </summary>
@@ -98,11 +112,12 @@ public class PlayerMoveController : MonoBehaviour
 
         if (_isSprinting)
         {
-            _isSprinting = false;
-            _staminaController.StopSprinting();
-            UpdateMoveSpeed();
+            StopSprint();
             return;
         }
+
+        //停止中かつスタミナが少ないときはダッシュしない
+        if (!HasMoveInput && _staminaController.IsLowStamina) return;
 
         if (_isCrouching)
         {
@@ -122,10 +137,9 @@ public class PlayerMoveController : MonoBehaviour
     {
         if (value.isPressed)
         {
-            if (!_isCrouching && _isSprinting)
+            if (!_isCrouching)
             {
-                _isSprinting = false;
-                _staminaController.StopSprinting();
+                StopSprint();
             }
 
             SetCrouchState(!_isCrouching);
@@ -177,6 +191,35 @@ public class PlayerMoveController : MonoBehaviour
         return !hasObstacle;
     }
 
+    /// <summary> 移動入力の停止によるダッシュ状態を管理する </summary>
+    private void UpdateSprintStopGrace()
+    {
+        if (!_isSprinting || HasMoveInput || !_staminaController.IsLowStamina)  //非ダッシュ状態or移動入力ありorスタミナが十分にある場合
+        {
+            _noMoveInputTimer = 0f;
+            return;
+        }
+
+        _noMoveInputTimer += Time.deltaTime;
+
+        if (_noMoveInputTimer >= _sprintStopGraceTime)  //猶予を超えたら走り状態解除
+        {
+            StopSprint();
+        }
+    }
+
+    /// <summary> ダッシュ状態を解除する </summary>
+    private void StopSprint()
+    {
+        _noMoveInputTimer = 0f;
+
+        if (!_isSprinting) return;
+
+        _isSprinting = false;
+        _staminaController.StopSprinting();
+        UpdateMoveSpeed();
+    }
+
     /// <summary> 移動速度倍率の設定と適応 </summary>
     public void SetMovementSpeedMultiplier(float multiplier)
     {
@@ -188,8 +231,7 @@ public class PlayerMoveController : MonoBehaviour
     /// <summary> スタミナが尽きた時の処理 </summary>
     private void HandleStaminaDepleted()
     {
-        _isSprinting = false;
-        UpdateMoveSpeed();
+        StopSprint();
     }
 
     /// <summary> 移動速度の更新 </summary>

@@ -7,16 +7,16 @@ using UnityEngine;
 /// </summary>
 public class PlayerStaminaController : MonoBehaviour
 {
-    [Header("Stamina")]
+    [Header("スタミナ")]
     [SerializeField] private float _maxStamina = 100f;
     [SerializeField] private float _drainRate = 20f;
     [SerializeField] private float _recoveryRate = 10f;
 
-    [Header("Sprint Restriction")]
+    [Header("ダッシュ制限")]
     [Range(0f, 1f)]
     [SerializeField] private float _sprintRestartThreshold = 0.2f;
 
-    [Header("Crouch Recovery")]
+    [Header("しゃがみ回復")]
     [SerializeField] private float _crouchRecoveryMultiplier = 1f;
 
     private float _currentStamina;
@@ -24,11 +24,15 @@ public class PlayerStaminaController : MonoBehaviour
     private bool _isCrouching;
     private bool _isSprintLocked;
     private bool _staminaConsumptionEnabled = true;
+    private bool _hasMoveInput;
 
     public float CurrentStamina => _currentStamina;
     public float MaxStamina => _maxStamina;
-
     public bool IsSprintLocked => _isSprintLocked;
+    public bool IsLowStamina => StaminaRatio <= _sprintRestartThreshold;    // スタミナが再ダッシュ可能しきい値以下かどうか
+
+    public float StaminaRatio => _currentStamina / _maxStamina;
+    public float SprintRestartThreshold => _sprintRestartThreshold;
 
     public event Action<float, float> OnStaminaChanged;
     public event Action OnStaminaDepleted;
@@ -40,9 +44,9 @@ public class PlayerStaminaController : MonoBehaviour
 
     private void Update()
     {
-        if (_isSprinting)
+        if (_isSprinting && _hasMoveInput)
         {
-            UpdateStaminaConsumption(); //走ってたら消費
+            UpdateStaminaConsumption(); //走り状態かつ移動入力があれば消費
         }
         else
         {
@@ -50,8 +54,6 @@ public class PlayerStaminaController : MonoBehaviour
         }
 
         UpdateSprintLock();
-
-        Debug.Log(_currentStamina);
     }
 
     /// <summary>
@@ -177,5 +179,11 @@ public class PlayerStaminaController : MonoBehaviour
     public void SetCrouchRecoveryMultiplier(float multiplier)
     {
         _crouchRecoveryMultiplier = Mathf.Max(0f, multiplier);
+    }
+
+    /// <summary> 移動入力の有無を設定する </summary>
+    public void SetMoveInputState(bool hasMoveInput)
+    {
+        _hasMoveInput = hasMoveInput;
     }
 }

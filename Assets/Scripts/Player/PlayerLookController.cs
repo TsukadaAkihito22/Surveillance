@@ -6,11 +6,11 @@ using UnityEngine.InputSystem;
 /// <summary> Playereの視点を管理するクラス </summary>
 public class PlayerLookController : MonoBehaviour
 {
-    [Header("Look Settings")]
+    [Header("視点設定")]
     [SerializeField] private CinemachineCamera _playerCamera;
     [SerializeField] private float _lookSpeed = 0.1f;
 
-    [Header("Crouch Camera Settings")]
+    [Header("しゃがみカメラ設定")]
     [SerializeField] private float _crouchCameraHeight = 0.5f;
     [SerializeField] private float _crouchTransitionTime = 5f;　//しゃがみ完了までにかかる時間
 
