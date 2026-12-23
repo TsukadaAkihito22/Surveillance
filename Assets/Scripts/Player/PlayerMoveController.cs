@@ -1,4 +1,5 @@
 using System;
+using TMPro.EditorUtilities;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -6,21 +7,26 @@ using UnityEngine.InputSystem;
 /// Playerの移動を管理するクラス
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
+[RequireComponent(typeof(PlayerStaminaController))]
 public class PlayerMoveController : MonoBehaviour
 {
-    private CharacterController _characterController;
     private Vector3 _velocity;
 
     [Header("Speed")]
     [SerializeField] private float _walkSpeed = 2f;
     [SerializeField] private float _sprintSpeed = 5f;
     [SerializeField] private float _crouchSpeed = 1f;
+    [SerializeField] private float _moveSpeedMultiplier = 1f;
 
     [Header("Crouch")]
     [SerializeField] private float _crouchHeight = 1f;
     private float _defaultHeight;
     private Vector3 _defaultCenter;
     [SerializeField] private LayerMask _standCheckLayers;
+
+    [Header("クラス参照")]
+    [SerializeField] private CharacterController _characterController;
+    [SerializeField] private PlayerStaminaController _staminaController;
 
     private float _moveSpeed = 0f;
 
@@ -35,14 +41,30 @@ public class PlayerMoveController : MonoBehaviour
 
     private void Awake()
     {
-        _characterController = GetComponent<CharacterController>();
+        
     }
 
     private void Start()
     {
-        _moveSpeed = _walkSpeed;
         _defaultHeight = _characterController.height;
         _defaultCenter = _characterController.center;
+        UpdateMoveSpeed();
+    }
+
+    private void OnEnable()
+    {
+        if (_staminaController != null)
+        {
+            _staminaController.OnStaminaDepleted += HandleStaminaDepleted;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (_staminaController != null)
+        {
+            _staminaController.OnStaminaDepleted -= HandleStaminaDepleted;
+        }
     }
 
     void Update()
@@ -74,6 +96,14 @@ public class PlayerMoveController : MonoBehaviour
     {
         if (!value.isPressed) return;
 
+        if (_isSprinting)
+        {
+            _isSprinting = false;
+            _staminaController.StopSprinting();
+            UpdateMoveSpeed();
+            return;
+        }
+
         if (_isCrouching)
         {
             SetCrouchState(false);
@@ -81,8 +111,10 @@ public class PlayerMoveController : MonoBehaviour
             if (_isCrouching) return; //頭上チェック等で立ち上がりに失敗した場合は下記のsprint状態への移行を無視する
         }
 
-        _isSprinting = !_isSprinting;
-        _moveSpeed = _isSprinting ? _sprintSpeed : _walkSpeed;
+        if (!_staminaController.TryStartSprinting()) return;
+
+        _isSprinting = true;
+        UpdateMoveSpeed();
     }
 
     /// <summary> しゃがみ操作 </summary>
@@ -90,9 +122,10 @@ public class PlayerMoveController : MonoBehaviour
     {
         if (value.isPressed)
         {
-            if (!_isCrouching)
+            if (!_isCrouching && _isSprinting)
             {
                 _isSprinting = false;
+                _staminaController.StopSprinting();
             }
 
             SetCrouchState(!_isCrouching);
@@ -113,18 +146,18 @@ public class PlayerMoveController : MonoBehaviour
 
         if (_isCrouching)
         {
-            _moveSpeed = _crouchSpeed;
             _characterController.height = _crouchHeight;
             float heightDifference = _defaultHeight - _crouchHeight;
             _characterController.center = new Vector3(_defaultCenter.x, _defaultCenter.y - heightDifference / 2f, _defaultCenter.z);
         }
         else
         {
-            _moveSpeed = _walkSpeed;
             _characterController.height = _defaultHeight;
             _characterController.center = _defaultCenter;
         }
 
+        _staminaController.SetCrouching(_isCrouching);
+        UpdateMoveSpeed();
         OnCrouchStateChanged?.Invoke(_isCrouching);
     }
 
@@ -142,5 +175,39 @@ public class PlayerMoveController : MonoBehaviour
         bool hasObstacle = Physics.CheckCapsule(point1, point2, _characterController.radius, _standCheckLayers, QueryTriggerInteraction.Ignore);
 
         return !hasObstacle;
+    }
+
+    /// <summary> 移動速度倍率の設定と適応 </summary>
+    public void SetMovementSpeedMultiplier(float multiplier)
+    {
+        _moveSpeedMultiplier = Math.Max(0f, _moveSpeedMultiplier + multiplier);
+
+        UpdateMoveSpeed();
+    }
+
+    /// <summary> スタミナが尽きた時の処理 </summary>
+    private void HandleStaminaDepleted()
+    {
+        _isSprinting = false;
+        UpdateMoveSpeed();
+    }
+
+    /// <summary> 移動速度の更新 </summary>
+    private void UpdateMoveSpeed()
+    {
+        if (_isCrouching)
+        {
+            _moveSpeed = _crouchSpeed;
+        }
+        else if (_isSprinting)
+        {
+            _moveSpeed = _sprintSpeed;
+        }
+        else
+        {
+            _moveSpeed = _walkSpeed;
+        }
+
+        _moveSpeed *= _moveSpeedMultiplier;
     }
 }
