@@ -2969,6 +2969,8 @@ GameObject:
   - component: {fileID: 1054482007}
   - component: {fileID: 1054482015}
   - component: {fileID: 1054482016}
+  - component: {fileID: 1054482017}
+  - component: {fileID: 1054482018}
   - component: {fileID: 1054482014}
   m_Layer: 3
   m_Name: Player
@@ -3161,6 +3163,34 @@ MonoBehaviour:
   _recoveryRate: 6
   _sprintRestartThreshold: 0.22
   _crouchRecoveryMultiplier: 1
+--- !u!114 &1054482017
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1054482005}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fd2bd91f49fc0b4cb9e98984063c046, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealthController
+  _maxHealth: 100
+  _invincibilityDuration: 1
+  _healthRecoveryRate: 0
+  _damageReductionRate: 1
+--- !u!114 &1054482018
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1054482005}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ad496ab4ac4b2340ac7ab1c08067219, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealthTester
 --- !u!1 &1217477500
 GameObject:
   m_ObjectHideFlags: 0

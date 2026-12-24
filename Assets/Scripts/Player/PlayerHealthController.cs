@@ -76,7 +76,7 @@ public class PlayerHealthController : MonoBehaviour
 
     ///<summary> ダメージ処理メソッド </summary>
     ///ダメージ量、無敵を無視するか、無敵を発生させるか
-    public bool TakeDamage(float damage, bool ignoreInvincibility = false, bool triggerInvincibility = true)
+    public bool TakeDamage(float damage, bool ignoreInvincibility = false, bool triggerInvincibility = true, bool ignoreDamageReduction = false)
     {
         if (_isDead || damage <= 0f)
             return false;
@@ -84,14 +84,21 @@ public class PlayerHealthController : MonoBehaviour
         if (IsInvincible && !ignoreInvincibility)   //無敵&無敵を無視しないならダメージ無効
             return false;
 
-        float reducedDamage = damage * (1f - _damageReductionRate);     //ダメージ軽減処理
+        float reducedDamage = ignoreDamageReduction ? damage : damage * (1f - _damageReductionRate);     //ダメージ軽減処理
 
         if (reducedDamage <= 0f)
             return false;
 
+        reducedDamage = Math.Max(1f, reducedDamage);        //最小ダメージを1にする(軽減後ダメージが1を下回らないように)
+
         float previousHealth = _currentHealth;
 
         _currentHealth = Math.Max(0f, _currentHealth - reducedDamage);      //ダメージを受けた後の体力が0を下回らないように
+
+        if (_currentHealth > 0f && _currentHealth < 1f)
+        {
+            _currentHealth = 1f;        //生存している場合の最小体力を1にする
+        }
 
         float actualDamage = previousHealth - _currentHealth;
 
