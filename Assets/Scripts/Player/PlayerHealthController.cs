@@ -123,16 +123,16 @@ public class PlayerHealthController : MonoBehaviour
 
     ///<summary> 最大体力を増加させる </summary>
     //最大体力の回復量と現在体力も回復させるかの設定
-    public void IncreaseMaxHealth(float amount, bool increaseCurrentHealth = false)
+    public void IncreaseMaxHealth(float amount, bool increaseCurrentHealth = true)
     {
         if (_isDead || amount <= 0f) return;
 
-        _maxHealth += amount;
-
         if (increaseCurrentHealth)
         {
-            _currentHealth += amount;
+            _currentHealth += amount * (_currentHealth / _maxHealth);
         }
+
+        _maxHealth += amount;
 
         NotifyHealthChanged();
     }
